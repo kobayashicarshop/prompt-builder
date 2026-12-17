@@ -184,7 +184,7 @@
       outline-offset: 2px;
     }
 
-    .fields, .comparison-fields {
+    .fields, .detail-fields {
       display: grid;
       gap: 1rem;
       min-width: 0;
@@ -305,8 +305,8 @@
     }
 
     @media (min-width: 36rem) {
-      .preset-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .comparison-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .preset-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     @media (min-width: 54rem) {
@@ -346,19 +346,21 @@
             <label><input type="radio" name="preset" value="research"><span>一次情報の調査</span></label>
             <label><input type="radio" name="preset" value="comparison"><span>作業の比較</span></label>
             <label><input type="radio" name="preset" value="reply"><span>お客様への返信</span></label>
+            <label><input type="radio" name="preset" value="image"><span>画像作成</span></label>
+            <label><input type="radio" name="preset" value="video"><span>動画作成</span></label>
           </div>
         </fieldset>
 
         <div class="fields">
           <div class="field">
-            <label for="goal">AIに頼みたいこと<span class="required" aria-hidden="true">必須</span></label>
+            <label for="goal"><span id="goal-label">AIに頼みたいこと</span><span class="required" aria-hidden="true">必須</span></label>
             <textarea id="goal" rows="2" required></textarea>
           </div>
           <div class="field">
             <label for="sources">元資料・分かっていること</label>
             <textarea id="sources" rows="3"></textarea>
           </div>
-          <div class="comparison-fields" id="comparison-fields" hidden>
+          <div class="detail-fields" data-preset-fields="comparison" hidden>
             <div class="field">
               <label for="baseline">普段のやり方・比較の基準</label>
               <textarea id="baseline" rows="3" placeholder="例：普段はテンプレートで報告書を作る。"></textarea>
@@ -366,6 +368,26 @@
             <div class="field">
               <label for="scope">作業・計測の範囲</label>
               <textarea id="scope" rows="3" placeholder="例：写真の選定からPDFの確認完了まで。"></textarea>
+            </div>
+          </div>
+          <div class="detail-fields" data-preset-fields="image" hidden>
+            <div class="field">
+              <label for="composition">構図・雰囲気</label>
+              <textarea id="composition" rows="3" placeholder="例）写真を中央に大きく、落ち着いた色味に"></textarea>
+            </div>
+            <div class="field">
+              <label for="imageFormat">縦横比・画像サイズ</label>
+              <textarea id="imageFormat" rows="3" placeholder="例）縦4:5、1080×1350 px"></textarea>
+            </div>
+          </div>
+          <div class="detail-fields" data-preset-fields="video" hidden>
+            <div class="field">
+              <label for="shotOrder">カット順・映像の動き</label>
+              <textarea id="shotOrder" rows="3" placeholder="例）作業前の車内、カメラ固定、動作確認の順"></textarea>
+            </div>
+            <div class="field">
+              <label for="videoFormat">尺・縦横比</label>
+              <textarea id="videoFormat" rows="3" placeholder="例）15秒、縦9:16"></textarea>
             </div>
           </div>
           <div class="field">
@@ -446,18 +468,61 @@
           "事実として記載できる内容は、提示されたやり取りや資料に基づけてください。",
           "見積もりや案内に必要な未確認情報は、相手への具体的な確認として盛り込んでください。"
         ]
+      },
+      image: {
+        lead: "以下の内容に沿って画像の作成または編集を行ってください。",
+        labels: {
+          goal: "作りたい画像・用途",
+          sources: "参考画像・編集元の説明",
+          requirements: "入れる文字・その他の条件"
+        },
+        examples: {
+          goal: "施工写真を使い、ドラレコ取付を紹介するInstagram投稿の表紙を作りたい。",
+          sources: "添付の施工写真を使う。ドラレコ本体と配線が見える部分を活かす。",
+          composition: "施工写真を中央に大きく配置し、上部に見出しを置く。",
+          imageFormat: "縦4:5、1080×1350 px。",
+          requirements: "見出しは「前後ドラレコ取付」。スマホで読みやすい文字の太さにする。"
+        },
+        guidance: [
+          "元画像を使う場合は、指定された箇所だけを編集してください。",
+          "文字・ロゴ・装飾は指定されたものだけを使い、文字は指定どおりに表記してください。"
+        ]
+      },
+      video: {
+        lead: "以下の内容に沿って動画を作成してください。",
+        labels: {
+          goal: "作りたい動画・用途",
+          sources: "使う写真・動画素材の説明",
+          requirements: "テロップ・音声・その他の条件"
+        },
+        examples: {
+          goal: "ドラレコ取付の流れを紹介する縦動画を作りたい。",
+          sources: "添付の作業前、カメラ固定、動作確認の写真と動画を使う。",
+          shotOrder: "0〜3秒　作業前の車内\n3〜10秒　前後カメラを固定する様子\n10〜15秒　取付後の動作確認",
+          videoFormat: "15秒、縦9:16。",
+          requirements: "冒頭に「前後ドラレコ取付」と表示する。音声は素材の音を活かす。"
+        },
+        guidance: [
+          "指定されたカット順と秒数に沿って構成してください。",
+          "施工手順など順番が重要な場面で順序が不明な場合は、作成前に確認してください。",
+          "テロップ・ナレーション・BGM・画面切り替えの演出は指定されたものだけを使ってください。"
+        ]
       }
     };
 
     const form = document.getElementById("builder");
-    const fields = {
-      goal: document.getElementById("goal"),
-      sources: document.getElementById("sources"),
-      baseline: document.getElementById("baseline"),
-      scope: document.getElementById("scope"),
-      requirements: document.getElementById("requirements")
+    const fields = Object.fromEntries(
+      Array.from(form.querySelectorAll("textarea"), field => [field.id, field])
+    );
+    const sharedFieldLabels = {
+      goal: document.getElementById("goal-label"),
+      sources: fields.sources.labels[0],
+      requirements: fields.requirements.labels[0]
     };
-    const comparisonFields = document.getElementById("comparison-fields");
+    const defaultLabels = Object.fromEntries(
+      Object.entries(sharedFieldLabels).map(([key, label]) => [key, label.textContent])
+    );
+    const detailGroups = Array.from(form.querySelectorAll("[data-preset-fields]"));
     const exampleButton = document.getElementById("example");
     const clearButton = document.getElementById("clear");
     const copyButton = document.getElementById("copy");
@@ -474,27 +539,36 @@
 
     function updateForm() {
       const preset = currentPreset();
-      const examples = presets[preset].examples;
-      comparisonFields.hidden = preset !== "comparison";
-      fields.goal.placeholder = "例：" + examples.goal;
-      fields.sources.placeholder = "例：" + examples.sources;
-      fields.requirements.placeholder = "例：" + examples.requirements;
+      const { labels = defaultLabels, examples } = presets[preset];
+      for (const group of detailGroups) {
+        group.hidden = group.dataset.presetFields !== preset;
+      }
+      for (const [key, label] of Object.entries(sharedFieldLabels)) {
+        label.textContent = labels[key];
+        fields[key].placeholder = "例）" + examples[key];
+      }
       exampleButton.disabled = Object.keys(examples).some(key => fields[key].value.trim() !== "");
       clearButton.disabled = Object.values(fields).every(field => field.value === "");
     }
 
     function buildPrompt() {
-      const preset = currentPreset();
+      const presetName = currentPreset();
+      const preset = presets[presetName];
+      const labels = preset.labels ?? defaultLabels;
       const values = Object.fromEntries(
         Object.entries(fields).map(([key, field]) => [key, field.value.trim()])
       );
-      const sections = [["目的", values.goal], ["元資料・分かっていること", values.sources]];
-      const guidance = [...presets[preset].guidance];
+      const sections = [
+        [preset.labels?.goal ?? "目的", values.goal],
+        [labels.sources, values.sources]
+      ];
+      const guidance = [...preset.guidance];
+      const group = detailGroups.find(detail => detail.dataset.presetFields === presetName);
+      for (const field of group?.querySelectorAll("textarea") ?? []) {
+        sections.push([field.labels[0].textContent, values[field.id]]);
+      }
 
-      if (preset === "comparison") {
-        sections.push(["普段のやり方・比較の基準", values.baseline]);
-        sections.push(["作業・計測の範囲", values.scope]);
-
+      if (presetName === "comparison") {
         if (!values.baseline) {
           guidance.push("短縮率や所要時間を評価する前に、普段の手順や比較元を確認してください。");
         }
@@ -504,13 +578,15 @@
         }
       }
 
-      sections.push(["条件・希望する出力形式", values.requirements]);
-      sections.push(["回答時の指示", guidance.map(item => "- " + item).join("\n")]);
+      sections.push([labels.requirements, values.requirements]);
+      sections.push([preset.lead ? "作成時の指示" : "回答時の指示", guidance.map(item => "- " + item).join("\n")]);
 
-      return sections
+      const body = sections
         .filter(([, value]) => value !== "")
         .map(([title, value]) => "## " + title + "\n" + value)
         .join("\n\n");
+
+      return preset.lead ? preset.lead + "\n\n" + body : body;
     }
 
     function updateResult() {
@@ -533,7 +609,7 @@
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (!fields.goal.value.trim()) {
-        fields.goal.setCustomValidity("AIに頼みたいことを入力してください。");
+        fields.goal.setCustomValidity(sharedFieldLabels.goal.textContent + "を入力してください。");
         fields.goal.reportValidity();
         return;
       }
