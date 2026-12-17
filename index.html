@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="目的や資料、比較条件からAIに渡すプロンプトを組み立てるツールです。">
+  <meta name="theme-color" content="#edf2f9">
+  <title>プロンプト作成</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+      color: #15243b;
+      background: #edf2f9;
+      font-synthesis: none;
+      --accent: #204bb3;
+      --accent-hover: #183d96;
+      --surface: #ffffff;
+      --line: #d9e2ef;
+      --muted: #4f6079;
+      --field: #f8faff;
+      --ink: #17274a;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 0; }
+    h1, h2, p { margin: 0; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 3px solid #4d75e2; outline-offset: 3px; }
+
+    .page {
+      width: min(100% - 2rem, 72rem);
+      margin-inline: auto;
+      padding-block: clamp(1.75rem, 5vw, 3.75rem) 2rem;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-block-end: clamp(1.5rem, 4vw, 2.25rem);
+    }
+
+    .mark {
+      display: grid;
+      align-content: center;
+      gap: .3rem;
+      flex: 0 0 auto;
+      width: 3.5rem;
+      height: 3.5rem;
+      padding: 1rem .875rem;
+      border-radius: 1rem;
+      background: var(--accent);
+    }
+
+    .mark span {
+      display: block;
+      height: .15rem;
+      border-radius: .15rem;
+      background: #eff5ff;
+    }
+
+    .mark span:nth-child(2) { width: 70%; }
+    .mark span:nth-child(3) { width: 42%; }
+
+    h1 {
+      font-size: clamp(1.65rem, 4vw, 2.65rem);
+      letter-spacing: -.045em;
+      line-height: 1.25;
+    }
+
+    .intro {
+      margin-block-start: .35rem;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.65;
+    }
+
+    .workspace {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 1.15rem;
+      box-shadow: 0 12px 30px #2339550a;
+    }
+
+    .builder {
+      background: var(--surface);
+      padding: clamp(1rem, 3vw, 1.65rem);
+    }
+
+    .card-head, .form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .6rem 1rem;
+    }
+
+    h2 {
+      font-size: 1.15rem;
+      line-height: 1.35;
+      letter-spacing: -.02em;
+    }
+
+    .quiet-button {
+      min-height: 2.75rem;
+      padding: .45rem .65rem;
+      border: 1px solid transparent;
+      border-radius: .5rem;
+      background: transparent;
+      color: var(--accent);
+      font-size: .875rem;
+      font-weight: 650;
+    }
+
+    .quiet-button:hover:not(:disabled) { background: #eaf0ff; }
+    .quiet-button:disabled { color: #66758b; }
+
+    .presets {
+      padding: 0;
+      margin: 1rem 0 1.25rem;
+      border: 0;
+      min-inline-size: 0;
+    }
+
+    .presets legend, .field label {
+      color: #1d2e48;
+      font-size: .9375rem;
+      font-weight: 700;
+    }
+
+    .preset-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .4rem;
+      margin-block-start: .45rem;
+    }
+
+    .preset-options label { display: block; min-width: 0; cursor: pointer; }
+
+    .preset-options input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .preset-options span {
+      display: grid;
+      place-items: center;
+      min-height: 2.75rem;
+      height: 100%;
+      padding: .4rem .3rem;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+      background: #f5f8fd;
+      color: #3d4d66;
+      text-align: center;
+      font-size: .875rem;
+      font-weight: 650;
+      line-height: 1.3;
+    }
+
+    .preset-options label:hover span { border-color: #879ac5; }
+
+    .preset-options input:checked + span {
+      color: #17419f;
+      background: #eaf0ff;
+      border-color: #6689e7;
+      box-shadow: inset 0 0 0 1px #6689e7;
+    }
+
+    .preset-options input:focus-visible + span {
+      outline: 3px solid #4d75e2;
+      outline-offset: 2px;
+    }
+
+    .fields, .comparison-fields {
+      display: grid;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    .field { min-width: 0; }
+    .field label { display: block; margin-block-end: .4rem; }
+
+    .required {
+      margin-inline-start: .45rem;
+      color: var(--accent);
+      font-weight: 650;
+      font-size: .8125rem;
+    }
+
+    .field textarea {
+      display: block;
+      width: 100%;
+      min-height: 4.6rem;
+      padding: .65rem .75rem;
+      resize: vertical;
+      color: #1c2b42;
+      background: var(--field);
+      border: 1px solid var(--line);
+      border-radius: .6rem;
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    .field textarea::placeholder { color: #596b84; opacity: 1; }
+    .field textarea:focus { background: #fff; border-color: #6689e7; }
+
+    .form-actions { margin-block-start: 1.2rem; }
+
+    .primary-button, .copy-button {
+      min-height: 2.875rem;
+      padding: .6rem 1rem;
+      border-radius: .55rem;
+      border: 1px solid transparent;
+      font-size: .9375rem;
+      font-weight: 700;
+    }
+
+    .primary-button {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary-button:hover { background: var(--accent-hover); }
+
+    .result {
+      display: grid;
+      gap: .9rem;
+      align-self: start;
+      color: #f4f7ff;
+      border-color: #2d4370;
+      background: var(--ink);
+      padding: clamp(1rem, 3vw, 1.65rem);
+    }
+
+    .copy-button {
+      color: #173984;
+      background: #eaf0ff;
+    }
+
+    .copy-button:hover:not(:disabled) { background: #fff; }
+
+    .copy-button:disabled {
+      color: #c3d0e7;
+      background: #293b5f;
+      border-color: #485d85;
+    }
+
+    .result-frame {
+      display: grid;
+      min-height: 17rem;
+      border: 1px solid #3b507a;
+      border-radius: .7rem;
+      background: #12213e;
+      overflow: hidden;
+    }
+
+    .empty-result {
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      text-align: center;
+      color: #c0cde6;
+      line-height: 1.7;
+    }
+
+    .prompt-output {
+      width: 100%;
+      min-height: 17rem;
+      padding: 1rem;
+      border: 0;
+      background: transparent;
+      color: #f4f7ff;
+      resize: vertical;
+      font-size: 1rem;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+
+    .prompt-output:focus-visible { outline-offset: -4px; }
+    .result h2:focus-visible { outline-offset: 5px; }
+
+    .result-note, .page-note {
+      font-size: .875rem;
+      line-height: 1.6;
+    }
+
+    .result-note { min-height: 1.4rem; color: #cbd7f0; }
+
+    .page-note {
+      margin-block-start: 1.1rem;
+      color: var(--muted);
+    }
+
+    @media (min-width: 36rem) {
+      .preset-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .comparison-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (min-width: 54rem) {
+      .workspace { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+      .result { position: sticky; top: 1rem; }
+      .result-frame, .prompt-output { min-height: 31rem; }
+    }
+
+    @media (max-width: 24rem) {
+      .page { width: calc(100% - 1.25rem); }
+      .masthead { align-items: start; gap: .65rem; }
+      .mark { width: 2.6rem; height: 2.6rem; border-radius: .7rem; padding: .55rem .65rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <h1>プロンプト作成</h1>
+        <p class="intro">目的や条件を入力して、AIへの依頼文を組み立てます。</p>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <form class="card builder" id="builder" autocomplete="off" aria-labelledby="input-title">
+        <div class="card-head">
+          <h2 id="input-title">入力内容</h2>
+          <button class="quiet-button" type="button" id="example">入力例を入れる</button>
+        </div>
+
+        <fieldset class="presets">
+          <legend>用途</legend>
+          <div class="preset-options">
+            <label><input type="radio" name="preset" value="general" checked><span>自由入力</span></label>
+            <label><input type="radio" name="preset" value="research"><span>一次情報の調査</span></label>
+            <label><input type="radio" name="preset" value="comparison"><span>作業の比較</span></label>
+            <label><input type="radio" name="preset" value="reply"><span>お客様への返信</span></label>
+          </div>
+        </fieldset>
+
+        <div class="fields">
+          <div class="field">
+            <label for="goal">AIに頼みたいこと<span class="required" aria-hidden="true">必須</span></label>
+            <textarea id="goal" rows="2" required></textarea>
+          </div>
+          <div class="field">
+            <label for="sources">元資料・分かっていること</label>
+            <textarea id="sources" rows="3"></textarea>
+          </div>
+          <div class="comparison-fields" id="comparison-fields" hidden>
+            <div class="field">
+              <label for="baseline">普段のやり方・比較の基準</label>
+              <textarea id="baseline" rows="3" placeholder="例：普段はテンプレートで報告書を作る。"></textarea>
+            </div>
+            <div class="field">
+              <label for="scope">作業・計測の範囲</label>
+              <textarea id="scope" rows="3" placeholder="例：写真の選定からPDFの確認完了まで。"></textarea>
+            </div>
+          </div>
+          <div class="field">
+            <label for="requirements">条件・希望する出力形式</label>
+            <textarea id="requirements" rows="3"></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="primary-button" type="submit">プロンプトを作る</button>
+          <button class="quiet-button" type="button" id="clear" disabled>入力をクリア</button>
+        </div>
+      </form>
+
+      <section class="card result" aria-labelledby="result-title">
+        <div class="card-head">
+          <h2 id="result-title" tabindex="-1">作成したプロンプト</h2>
+          <button class="copy-button" type="button" id="copy" aria-controls="prompt-output" disabled>コピー</button>
+        </div>
+        <div class="result-frame">
+          <p class="empty-result" id="empty-result">目的を入力して「プロンプトを作る」を押すと、ここに表示されます。</p>
+          <textarea id="prompt-output" class="prompt-output" aria-label="作成したプロンプトの本文" rows="16" readonly spellcheck="false" hidden></textarea>
+        </div>
+        <p class="result-note" id="copy-status" role="status">コピーして、使いたいAIに貼り付けられます。</p>
+      </section>
+    </div>
+
+    <p class="page-note">入力内容は、このページを開いているブラウザ内で処理します。</p>
+  </main>
+
+  <script>
+    const presets = {
+      general: {
+        examples: {
+          goal: "ドラレコ取付前に確認することを、チェックリストにまとめたい。",
+          sources: "前後カメラ型を取り付ける予定。製品の型番と電源コードの種類は確認中。",
+          requirements: "お客様に聞くことと、取付前に自分で確認することを分ける。"
+        },
+        guidance: [
+          "事実に関する記述は、提示された資料や確認できた出典に基づいて記述してください。",
+          "判断に必要な情報が不足している場合は、確認事項として具体的に示してください。"
+        ]
+      },
+      research: {
+        examples: {
+          goal: "JF5のN-BOXで、純正バックカメラを社外ナビにつなぐために必要な部品を調べたい。",
+          sources: "車両型式はJF5。初度登録年月とナビの型番は確認中。",
+          requirements: "部品名、品番、適合条件、根拠資料のURLを表にまとめる。"
+        },
+        guidance: [
+          "メーカーの公式資料や公的機関の文書など、確認できる一次情報を優先してください。",
+          "主要な結論ごとに、根拠となる資料名・URL・該当箇所・適用条件を添えてください。",
+          "資料で確認できた内容と、現時点で未確認の内容を明示してください。"
+        ]
+      },
+      comparison: {
+        examples: {
+          goal: "施工報告書づくりにAIを使うと何分短縮できるか確かめたい。",
+          sources: "同じ施工写真12枚と報告書の項目を両方の方法で使う。所要時間はこれから計測する。",
+          baseline: "普段は、写真を選んでテンプレートに挿入し、説明を書いてPDFにする。",
+          scope: "写真の選定から、説明の確認・修正とPDFの出力が済むまで。",
+          requirements: "工程ごとの時間、手直しの内容、合計時間と差を記録できる比較表を作る。"
+        },
+        guidance: [
+          "成果物の仕上がりと計測範囲をそろえて比較してください。",
+          "両方の方法で、準備・作成・確認と手直しの時間を含めてください。",
+          "実測値と試算を区別してください。未計測の場合は、測り方と記録欄を示してください。"
+        ]
+      },
+      reply: {
+        examples: {
+          goal: "ドラレコの取付を検討中のお客様に、見積もりに必要な情報を聞きたい。",
+          sources: "お客様から前後タイプのドラレコを購入予定とご連絡があった。車種と電源コードの種類は確認中。",
+          requirements: "そのまま送れる、親しみやすく丁寧な返信文にする。"
+        },
+        guidance: [
+          "元のやり取りを踏まえ、そのまま送れる自然で丁寧な日本語にしてください。",
+          "事実として記載できる内容は、提示されたやり取りや資料に基づけてください。",
+          "見積もりや案内に必要な未確認情報は、相手への具体的な確認として盛り込んでください。"
+        ]
+      }
+    };
+
+    const form = document.getElementById("builder");
+    const fields = {
+      goal: document.getElementById("goal"),
+      sources: document.getElementById("sources"),
+      baseline: document.getElementById("baseline"),
+      scope: document.getElementById("scope"),
+      requirements: document.getElementById("requirements")
+    };
+    const comparisonFields = document.getElementById("comparison-fields");
+    const exampleButton = document.getElementById("example");
+    const clearButton = document.getElementById("clear");
+    const copyButton = document.getElementById("copy");
+    const resultTitle = document.getElementById("result-title");
+    const emptyResult = document.getElementById("empty-result");
+    const output = document.getElementById("prompt-output");
+    const copyStatus = document.getElementById("copy-status");
+    const copyHint = copyStatus.textContent;
+    let hasGenerated = false;
+
+    function currentPreset() {
+      return form.elements.preset.value;
+    }
+
+    function updateForm() {
+      const preset = currentPreset();
+      const examples = presets[preset].examples;
+      comparisonFields.hidden = preset !== "comparison";
+      fields.goal.placeholder = "例：" + examples.goal;
+      fields.sources.placeholder = "例：" + examples.sources;
+      fields.requirements.placeholder = "例：" + examples.requirements;
+      exampleButton.disabled = Object.keys(examples).some(key => fields[key].value.trim() !== "");
+      clearButton.disabled = Object.values(fields).every(field => field.value === "");
+    }
+
+    function buildPrompt() {
+      const preset = currentPreset();
+      const values = Object.fromEntries(
+        Object.entries(fields).map(([key, field]) => [key, field.value.trim()])
+      );
+      const sections = [["目的", values.goal], ["元資料・分かっていること", values.sources]];
+      const guidance = [...presets[preset].guidance];
+
+      if (preset === "comparison") {
+        sections.push(["普段のやり方・比較の基準", values.baseline]);
+        sections.push(["作業・計測の範囲", values.scope]);
+
+        if (!values.baseline) {
+          guidance.push("短縮率や所要時間を評価する前に、普段の手順や比較元を確認してください。");
+        }
+
+        if (!values.scope) {
+          guidance.push("計測の開始点と終了点を確認してください。");
+        }
+      }
+
+      sections.push(["条件・希望する出力形式", values.requirements]);
+      sections.push(["回答時の指示", guidance.map(item => "- " + item).join("\n")]);
+
+      return sections
+        .filter(([, value]) => value !== "")
+        .map(([title, value]) => "## " + title + "\n" + value)
+        .join("\n\n");
+    }
+
+    function updateResult() {
+      const showResult = hasGenerated && fields.goal.value.trim() !== "";
+      output.value = showResult ? buildPrompt() : "";
+      output.hidden = !showResult;
+      emptyResult.hidden = showResult;
+      copyButton.disabled = !showResult;
+      copyStatus.textContent = copyHint;
+    }
+
+    function update() {
+      fields.goal.setCustomValidity("");
+      updateForm();
+      updateResult();
+    }
+
+    form.addEventListener("input", update);
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!fields.goal.value.trim()) {
+        fields.goal.setCustomValidity("AIに頼みたいことを入力してください。");
+        fields.goal.reportValidity();
+        return;
+      }
+
+      hasGenerated = true;
+      updateResult();
+      resultTitle.focus({ preventScroll: true });
+      resultTitle.scrollIntoView({ block: "nearest" });
+    });
+
+    exampleButton.addEventListener("click", () => {
+      for (const [key, value] of Object.entries(presets[currentPreset()].examples)) {
+        fields[key].value = value;
+      }
+
+      update();
+      fields.goal.focus();
+    });
+
+    clearButton.addEventListener("click", () => {
+      if (!window.confirm("入力内容をクリアしますか？")) return;
+
+      for (const field of Object.values(fields)) field.value = "";
+
+      hasGenerated = false;
+      update();
+      fields.goal.focus();
+    });
+
+    copyButton.addEventListener("click", async () => {
+      const content = output.value;
+      try {
+        await navigator.clipboard.writeText(content);
+        if (output.value === content) copyStatus.textContent = "コピーしました。";
+      } catch {
+        if (output.value !== content) return;
+        output.focus();
+        output.select();
+        output.setSelectionRange(0, output.value.length);
+        copyStatus.textContent = "本文を選択しました。端末のコピー操作を使ってください。";
+      }
+    });
+
+    update();
+  </script>
+</body>
+</html>
